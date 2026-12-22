@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+node_modules/
+tools/map/img/
+tools/map/*.json
+tools/map/*.npy
+tools/map/*.png
+tools/dex/*.fbx
+tools/dex/*.glb
+tools/dex/*_m.png
+tools/dex/*_v.jpg
+tools/dex/v.jpg
+tools/dex/suit.jpg

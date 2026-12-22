@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dex over San Francisco</title>
+<meta name="claude:search" content="A hard 3D flying obstacle game in the browser. You play Dex, a billionaire in a flight suit, and fly freely over a real-scale San Francisco built from aerial photos and measured building heights, with the Golden Gate Bridge, downtown towers, Alcatraz and rolling fog. Third-person superhero flight sim with WASD and mouse, five timed obstacle courses with drones, homing missiles, lasers, wrecking balls, helicopters, mines and lightning.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<style>
+:root{color-scheme:dark;--red:#d8492b;--ink:#0b1a20}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#1d3a44;color:#fff;font:16px/1.4 Archivo,"Helvetica Neue",Arial,sans-serif;-webkit-user-select:none;user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;opacity:0;transition:opacity .8s}
+.ready #view,.playing #view,.paused #view,.ended #view{opacity:1}
+.hud{position:fixed;pointer-events:none;text-shadow:0 1px 3px #0009;opacity:0;transition:opacity .3s}
+.playing .hud{opacity:1}
+[hidden]{display:none!important}
+#task{top:22px;left:26px}#task b{display:block;font-size:20px;font-weight:650;line-height:1.2}#task span{font-size:15px;opacity:.9}
+#bill{top:22px;right:26px;text-align:right}#bill b{display:block;font-size:24px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}#bill span{font-size:14px;opacity:.85}
+#time{top:14px;left:0;right:0;text-align:center;font-size:44px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums}#time.low{color:#ff5a3a}
+#map{left:24px;bottom:24px;width:150px;height:150px;border-radius:50%;box-shadow:0 0 0 3px #fffc,0 4px 18px #0006}
+#dial{left:194px;bottom:26px;width:200px;font-variant-numeric:tabular-nums}#dial b{font-size:30px;font-weight:700;line-height:1}#dial i{font-style:normal;font-size:14px;opacity:.85;margin:0 10px 0 4px}#dial i+b{font-size:18px}
+.bar{display:none;margin-top:8px;font-size:13px;line-height:1.2}.run .bar{display:block}.bar div{height:9px;margin-top:3px;background:#0009;border-radius:2px;overflow:hidden}.bar div div{height:100%;margin:0;border-radius:0}#hp{background:#f2f4f2}#en{background:#38b6d8}#hp.low,#en.low{background:#ff4a2a}
+#pin{left:0;top:0;width:0;height:0}#pin::before{content:"";position:absolute;left:-9px;top:-9px;width:14px;height:14px;background:#ffd23c;border:2px solid #15191c;transform:rotate(45deg)}#dist{position:absolute;top:14px;left:-50px;width:100px;text-align:center;font-size:14px;font-weight:600}
+.warn{left:-26px;top:-13px;width:52px;height:26px;border:2px solid #ff3b1f;background:#3a0b04b0;border-radius:4px;text-align:center;font:700 14px/22px Archivo,sans-serif}
+#say{left:0;right:0;top:20%;text-align:center;font-size:clamp(22px,3vw,34px);font-weight:700}.playing #say{opacity:0}.playing #say.on{opacity:1}
+#hurt{inset:0;box-shadow:inset 0 0 170px 50px #e3230c;opacity:0}.playing #hurt{transition:none}body:not(.playing) #hurt{opacity:0!important}
+#boost{display:none;position:fixed;right:24px;bottom:36px;width:92px;height:92px;border-radius:50%;border:2px solid #fff;background:#0f1c2299;color:#fff;font:600 16px Archivo,sans-serif}
+@media(pointer:coarse){.playing #boost{display:block}#map{width:110px;height:110px}#dial{left:150px}}
+#menu{position:fixed;inset:0;display:flex;padding:clamp(18px,4vh,48px) clamp(18px,4.5vw,64px);background:linear-gradient(80deg,#0b1a20f2 0%,#0b1a20c4 42%,#0b1a2000 74%);overflow:auto}
+.playing #menu{display:none}.bad #menu{background:linear-gradient(80deg,#3a0f08f0 0%,#3a0f08b0 40%,#3a0f0800 74%)}
+#home,#panel,#wait{margin:auto 0;width:min(600px,100%)}
+#home,#panel{display:none}.ready #home,.paused #panel,.ended #panel{display:block}.ready #wait,.paused #wait,.ended #wait{display:none}
+h1{font-size:clamp(34px,min(5vw,8vh),66px);font-weight:800;font-stretch:112%;line-height:.96;letter-spacing:-.02em}
+h2{font-size:clamp(34px,5vw,60px);font-weight:800;font-stretch:108%;line-height:1;letter-spacing:-.015em}
+#home>p,#ptext{margin:12px 0 18px;font-size:17px;max-width:50ch}
+button{font-family:inherit;color:#fff;cursor:pointer;border:0}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#list{display:grid;gap:6px}
+#list button{display:grid;grid-template-columns:1fr auto;gap:1px 16px;padding:10px 16px;text-align:left;background:#ffffff17;border-radius:5px}#list button:hover{background:var(--red)}
+#list b{font-size:18px;font-weight:680}#list em{font-style:normal;font-size:15px;font-variant-numeric:tabular-nums;opacity:.9}#list span{grid-column:1/-1;font-size:14px;opacity:.85}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.row button{min-height:44px;padding:0 20px;border-radius:5px;background:#ffffff26;font-size:16px;font-weight:620}.row button:hover{background:#ffffff40}.row .main{background:var(--red)}.row .main:hover{background:#ea5a3a}
+.keys{margin-top:16px;font-size:14px;line-height:1.55;opacity:.92}.keys b{font-weight:700}
+#stats{display:grid;grid-template-columns:auto 1fr;gap:4px 22px;margin:0 0 20px;font-size:18px}#stats dt{opacity:.8}#stats dd{font-weight:680;font-variant-numeric:tabular-nums}
+#load{font-size:15px;margin:22px 0 8px}#wait div{max-width:340px;height:5px;background:#fff3;border-radius:3px;overflow:hidden}#wait #bar{width:0;height:100%;background:var(--red)}
+small{display:block;margin-top:12px;font-size:13px;opacity:.7}
+@media(max-height:700px){#list span{display:none}#list button{padding:8px 14px}#home>p{margin:8px 0 12px}}
+</style>
+</head>
+<body class="loading">
+<canvas id="view" tabindex="0" aria-label="3D view of San Francisco"></canvas>
+<div class="hud" id="hurt"></div>
+<div class="hud" id="task"><b id="goal"></b><span id="count"></span></div>
+<div class="hud" id="time"></div>
+<div class="hud" id="bill"><b id="dmg">$0</b><span>damage</span></div>
+<canvas class="hud" id="map" width="300" height="300" aria-hidden="true"></canvas>
+<div class="hud" id="dial"><b id="spd">0</b><i>mph</i><b id="alt">0</b><i>ft</i><div class="bar">Suit<div><div id="hp"></div></div></div><div class="bar">Boost<div><div id="en"></div></div></div></div>
+<div class="hud" id="pin" hidden><span id="dist"></span></div>
+<div class="hud" id="say" role="status"></div>
+<button id="boost">Boost</button>
+<main id="menu">
+  <section id="wait"><h1>Dex over San Francisco</h1><p id="load">Loading San Francisco</p><div><div id="bar"></div></div></section>
+  <section id="home">
+    <h1>Dex over San Francisco</h1>
+    <p>He sold a smart toaster company for $40B and bought himself the ability to fly. The city would like him to stop.</p>
+    <div id="list"></div>
+    <div class="row"><button id="hard"></button><button id="free">Free flight</button></div>
+    <p class="keys"><b>Mouse</b> steer. <b>W</b> fly, <b>S</b> brake, <b>A D</b> slide, <b>Space C</b> up and down.<br><b>Shift</b> boost: smashes drones, but it runs out. <b>Q E</b> roll: dodges anything, shakes off missiles.<br><b>R</b> restart, <b>M</b> sound, <b>Esc</b> pause. Miss five gates (three on Brutal) and you're done.</p>
+    <small>Map data: USGS, City of San Francisco (DataSF), Overture Maps, © OpenStreetMap contributors. Body: Microsoft Rocketbox (MIT).</small>
+  </section>
+  <section id="panel"><h2 id="ptitle"></h2><p id="ptext"></p><dl id="stats"></dl><div class="row" id="acts"></div></section>
+</main>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
